@@ -16,7 +16,7 @@ Run in order and require zero warnings/failures:
 ```bash
 make fmt-check   # or 'make fmt' first if formatting changes are needed
 make clippy      # cargo clippy --all-targets -- -D warnings
-make build       # runs full unit + integration test suite in release mode, exports ./patchng
+make build       # runs full unit + integration test suite, exports ./patchng
 make smoke       # end-to-end host smoke test (dry-run, diff, patch, .gz removal, execve, restore)
 make info        # confirm static-pie musl linkage, version, and binary size (~4 MB)
 ```

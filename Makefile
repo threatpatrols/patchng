@@ -30,8 +30,8 @@ build-multiarch: ## Build static binaries for $(PLATFORMS) into ./dist/ with SHA
 		--output type=local,dest=dist .
 	@cd dist && find . -type f -name '$(BINARY)' | sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS
 
-test: ## Run unit and integration tests inside Docker builder stage
-	docker build $(DOCKER_OPTS) --build-arg RUST_VERSION=$(RUST_VERSION) --target builder .
+test: ## Run unit and integration tests inside Docker tester stage
+	docker build $(DOCKER_OPTS) --build-arg RUST_VERSION=$(RUST_VERSION) --target tester .
 
 clippy: ## Run cargo clippy lints inside pinned rust-alpine container
 	docker run --rm -v "$(CURDIR):/src:ro" -w /src $(RUST_IMAGE) \

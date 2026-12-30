@@ -19,12 +19,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build-and-package:
-    name: Build & Package Multi-Arch Binaries
+  prepare:
+    name: Validate Version, Format & Clippy
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     permissions:
       contents: read
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
 
     steps:
       - name: Checkout
@@ -68,23 +71,69 @@ jobs:
           make fmt-check
           make clippy
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+  build:
+    name: Build & Test (${{ matrix.arch }})
+    needs: prepare
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Build multi-arch static binaries (linux/amd64, linux/arm64)
-        run: make build-multiarch
+      - name: Build static binary and run tests natively
+        run: make build
 
-      - name: Smoke test linux/amd64 binary
+      - name: Smoke test and inspect binary
         run: |
           set -euo pipefail
-          cp dist/linux_amd64/patchng ./patchng
-          chmod +x ./patchng
           make smoke
           make info
-          file dist/linux_arm64/patchng
+
+      - name: Upload ${{ matrix.arch }} binary artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: patchng-linux-${{ matrix.arch }}
+          path: ./patchng
+          retention-days: 1
+
+  package:
+    name: Package Binaries, Deb, RPM & SBOM
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download linux/amd64 binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: patchng-linux-amd64
+          path: dist/linux_amd64
+
+      - name: Download linux/arm64 binary
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: patchng-linux-arm64
+          path: dist/linux_arm64
 
       - name: Install RPM packaging tools
         run: |
@@ -94,8 +143,8 @@ jobs:
 
       - name: Package raw binaries, tar.gz, deb, and rpm
         env:
-          TAG: ${{ steps.meta.outputs.tag }}
-          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           set -euo pipefail
           OUT_DIR="${PWD}/release-assets"
@@ -105,6 +154,7 @@ jobs:
             IFS=':' read -r deb_arch rpm_arch dist_dir <<< "${entry}"
             bin_src="${PWD}/dist/${dist_dir}/patchng"
             chmod 0755 "${bin_src}"
+            file "${bin_src}"
 
             # 1. Raw static binary
             cp "${bin_src}" "${OUT_DIR}/patchng-${TAG}-linux-${deb_arch}"
@@ -214,7 +264,7 @@ jobs:
 
   publish-release:
     name: Attest & Publish GitHub Release
-    needs: build-and-package
+    needs: package
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 15
