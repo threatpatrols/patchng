@@ -1,0 +1,23 @@
+# Systemd service example: patch vendor files on start, then drop privileges and exec the daemon.
+# Place patchng at /usr/local/bin/patchng and manifest/assets under /etc/patchng/foobar/.
+[Unit]
+Description=Foobar Sample Service (managed via patchng)
+After=network-online.target
+
+[Service]
+Type=simple
+# Run as root briefly so patchng can update /etc/nginx or /usr/share/foobar,
+# then drop to UID:GID 1000:1000 before execve'ing the real service.
+User=root
+Environment=PATCHNG_USER=1000:1000
+Environment=PATCHNG_STATE_DIR=/var/lib/patchng/foobar
+Environment=ENVIRONMENT=staging
+ExecStart=/usr/local/bin/patchng --config /etc/patchng/foobar/patchng.yaml -- /usr/bin/foobar-server --port 8080
+Restart=on-failure
+
+# Alternative pattern (if the service already runs as a non-root user that owns its files):
+# ExecStartPre=/usr/local/bin/patchng --config /etc/patchng/foobar/patchng.yaml --state-dir /var/lib/patchng/foobar
+# ExecStart=/usr/bin/foobar-server --port 8080
+
+[Install]
+WantedBy=multi-user.target

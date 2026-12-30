@@ -1,0 +1,15 @@
+version: 1
+
+patches:
+  - name: sample-index-html
+    target: /app/public/index.html
+    format: html
+    ops:
+      - selector: title
+        action: replace
+        content: "<title>Foobar Portal</title>"
+        fallback_selector: head
+        fallback_action: append
+      - selector: head
+        action: append
+        from_file: head.html

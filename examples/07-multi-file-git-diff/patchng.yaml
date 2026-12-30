@@ -1,0 +1,33 @@
+version: 1
+
+defaults:
+  on_missing: warn
+  on_no_match: fail
+  compressed_siblings: remove
+
+patches:
+  # 1. Multi-file git diff (like `patch -d /app -p1 < upstream-fix.diff`):
+  #    Modifies existing files, creates new files (--- /dev/null), and deletes
+  #    removed files (+++ /dev/null) — all snapshotted and fully reversible via --restore.
+  - name: upstream-bugfix-bundle
+    format: diff
+    base_dir: /app
+    strip: 1
+    from_file: upstream-fix.diff
+    # Automatically skips if a newer upstream image already merged this diff
+    detect_already_applied: true
+    on_no_match: fail
+
+  # 2. Single-file diff with opt-in fuzz + CRLF/whitespace tolerance:
+  #    Useful when an upstream config file has Windows line endings or minor
+  #    outer-context drift between releases.
+  - name: tolerant-config-diff
+    target: /etc/foobar/service.conf
+    format: diff
+    from_file: service-conf.diff
+    fuzz: 1
+    ignore_crlf: true
+    ignore_whitespace: true
+    detect_already_applied: true
+    on_missing: warn
+    on_no_match: warn

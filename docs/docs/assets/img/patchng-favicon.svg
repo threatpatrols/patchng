@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="Patchng favicon">
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#00897b" />
+  <line x1="26" y1="45" x2="48" y2="45" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-opacity="0.72" />
+  <line x1="62" y1="45" x2="96" y2="45" stroke="#ffffff" stroke-width="9" stroke-linecap="round" stroke-opacity="0.72" />
+  <line x1="26" y1="83" x2="48" y2="83" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+  <line x1="37" y1="72" x2="37" y2="94" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+  <line x1="62" y1="83" x2="102" y2="83" stroke="#ffffff" stroke-width="9" stroke-linecap="round" />
+</svg>

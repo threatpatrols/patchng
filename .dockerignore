@@ -1,0 +1,11 @@
+target/
+dist/
+patchng
+.git/
+.idea/
+.agents/
+docs/
+examples/
+README.md
+LICENSE
+Makefile

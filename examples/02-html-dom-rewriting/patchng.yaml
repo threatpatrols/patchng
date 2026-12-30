@@ -1,0 +1,63 @@
+version: 1
+
+defaults:
+  on_missing: warn
+  on_no_match: warn
+  # Recompress existing .gz/.br siblings after patching instead of deleting them
+  compressed_siblings: recompress
+
+patches:
+  - name: html-all-actions
+    glob: /app/public/*.html
+    format: html
+    ops:
+      # Replace an entire element; fall back to appending inside <head> if missing
+      - selector: title
+        action: replace
+        content: '<title data-brand="foobar">${BRAND_NAME:-Foobar}</title>'
+        fallback_selector: head
+        fallback_action: append
+        envsubst: true
+
+      # Inject markup at the start or end of an element
+      - selector: head
+        action: prepend
+        content: '<meta charset="utf-8">'
+
+      - selector: head
+        action: append
+        from_file: analytics.html
+        envsubst: true
+
+      # Insert sibling markup before/after a matched element
+      - selector: "main#content"
+        action: before
+        content: '<div class="sample-banner">Staging Environment</div>'
+
+      - selector: "main#content"
+        action: after
+        content: '<footer class="sample-footer">Powered by Foobar</footer>'
+
+      # Replace inner HTML vs. HTML-escaped plain text
+      - selector: "h1.brand-heading"
+        action: set_text
+        content: "Foobar <Safe & Escaped>"
+
+      - selector: "div.welcome-copy"
+        action: set_inner_html
+        content: "<p>Welcome to <strong>Foobar</strong>.</p>"
+
+      # Mutate or strip element attributes
+      - selector: "img.logo"
+        action: set_attr
+        attr: src
+        value: "/assets/${BRAND_SLUG:-foobar}-logo.svg"
+        envsubst: true
+
+      - selector: "script[data-telemetry]"
+        action: remove_attr
+        attr: integrity
+
+      # Delete unwanted upstream elements completely
+      - selector: "footer.upstream-credits"
+        action: remove

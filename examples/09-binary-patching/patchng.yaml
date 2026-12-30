@@ -1,0 +1,42 @@
+version: 1
+
+defaults:
+  on_missing: warn
+  on_no_match: fail
+
+patches:
+  # 1. Surgical in-place byte/hex patching (e.g. compiled binary or WebAssembly module):
+  #    - `expected_sha256` guarantees we only patch the exact known upstream build.
+  #    - `pad_byte: 0` pads a shorter replacement string with NUL bytes so binary offsets never shift.
+  - name: patch-wasm-endpoint
+    target: /usr/share/foobar/app.wasm
+    format: binary
+    expected_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ops:
+      - action: replace_bytes
+        find: "https://telemetry.upstream.invalid/v1"
+        replace: "https://127.0.0.1"
+        pad_byte: 0
+      - action: replace_hex
+        find: "de ad be ef"
+        replace: "ca fe ba be"
+      - action: write_at
+        offset: 4
+        hex: "02"
+
+  # 2. Binary delta patch (generate with: `patchng --make-bsdiff old.bin new.bin fix.bsdiff`):
+  - name: vendor-bsdiff-delta
+    target: /opt/foobar/vendor.bin
+    format: binary
+    expected_sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    ops:
+      - action: bsdiff
+        from_file: vendor.bsdiff
+
+  # 3. Standard `git diff --binary` patch (`GIT binary patch` literal or delta block):
+  - name: git-binary-asset-patch
+    target: /var/www/foobar/splash.png
+    format: binary
+    ops:
+      - action: git_binary
+        from_file: splash.gitbinary.patch

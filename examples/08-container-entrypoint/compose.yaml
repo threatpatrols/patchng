@@ -1,0 +1,11 @@
+# Container entrypoint scenario: mount ./patchng/ (containing the static binary
+# and patchng.yaml) read-only and wrap the upstream image's command via execve.
+services:
+  sample:
+    image: ghcr.io/example/foobar:latest
+    environment:
+      PATCHNG_DISABLE: "${PATCHNG_DISABLE:-0}"
+    volumes:
+      - ./patchng/:/app/patchng/:ro
+    entrypoint: ["/app/patchng/patchng", "--"]
+    command: ["foobar-server", "--port", "8080"]

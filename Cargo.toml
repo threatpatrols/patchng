@@ -1,0 +1,41 @@
+[package]
+name = "patchng"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+authors = ["Threat Patrols Pty Ltd"]
+license = "Apache-2.0"
+description = "Patch Next Generation — zero-dependency static multi-format declarative file patcher with snapshot/rollback and optional execve wrapper"
+readme = "README.md"
+repository = "https://github.com/threatpatrols/patchng"
+documentation = "https://threatpatrols.github.io/patchng/"
+keywords = ["patch", "diff", "html", "config", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+
+[dependencies]
+anyhow = "1"
+brotli = "7"
+bsdiff = "0.2"
+clap = { version = "4", features = ["derive", "env"] }
+diffy = "0.4"
+flate2 = "1"
+glob = "0.3"
+hex = "0.4"
+lol_html = "2"
+nix = { version = "0.29", features = ["user"] }
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+sha2 = "0.10"
+toml_edit = { version = "0.22", features = ["serde"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

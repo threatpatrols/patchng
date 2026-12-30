@@ -1,0 +1,8 @@
+/target
+/patchng
+/dist
+.idea/
+
+docs/site/
+docs/.cache/
+docs/.venv/
