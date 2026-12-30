@@ -18,7 +18,7 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "Raw Binary"
 
     ```bash
-    VERSION=v0.1.0
+    VERSION=v0.1.1
     ARCH=amd64   # or arm64
     curl -fsSL "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/patchng-${VERSION}-linux-${ARCH}" \
       -o /usr/local/bin/patchng
@@ -29,7 +29,7 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "Debian / Ubuntu (.deb)"
 
     ```bash
-    VERSION=0.1.0
+    VERSION=0.1.1
     ARCH=amd64   # or arm64
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/v${VERSION}/patchng_${VERSION}_${ARCH}.deb"
     sudo dpkg -i "patchng_${VERSION}_${ARCH}.deb"
@@ -38,7 +38,7 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "RHEL / Fedora (.rpm)"
 
     ```bash
-    VERSION=0.1.0
+    VERSION=0.1.1
     ARCH=x86_64  # or aarch64
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/v${VERSION}/patchng-${VERSION}-1.${ARCH}.rpm"
     sudo rpm -i "patchng-${VERSION}-1.${ARCH}.rpm"
@@ -47,7 +47,7 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "Verify Checksum, Signature & Attestations"
 
     ```bash
-    VERSION=v0.1.0
+    VERSION=v0.1.1
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS"
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS.sigstore.json"
 
