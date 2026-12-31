@@ -15,7 +15,7 @@ If you discover a security vulnerability in `patchng`, **please do not open a pu
 Instead, report it privately using one of the following channels:
 
 - **GitHub Security Advisories** (preferred): [Report a vulnerability privately](https://github.com/threatpatrols/patchng/security/advisories/new)
-- **Email**: `security@threatpatrols.com`
+- **Email**: [contact@threatpatrols.com](mailto:contact@threatpatrols.com) (with `security: patchng` in the subject)
 
 Please include:
 - A description of the vulnerability and potential impact

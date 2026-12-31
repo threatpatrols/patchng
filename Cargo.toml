@@ -1,9 +1,9 @@
 [package]
 name = "patchng"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2021"
 rust-version = "1.88"
-authors = ["Threat Patrols Pty Ltd"]
+authors = ["Threat Patrols Pty Ltd <contact@threatpatrols.com>"]
 license = "Apache-2.0"
 description = "Patch Next Generation — zero-dependency static multi-format declarative file patcher with snapshot/rollback and optional execve wrapper"
 readme = "README.md"

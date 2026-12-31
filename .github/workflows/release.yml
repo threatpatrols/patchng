@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Dry-run version tag (e.g. v0.1.0; builds packages without creating a GitHub Release)"
+        description: "Dry-run version tag (e.g. v0.2.1; builds packages without creating a GitHub Release)"
         required: false
         type: string
         default: ""

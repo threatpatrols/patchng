@@ -24,7 +24,7 @@ patches:
         name: ENVIRONMENT
         value: staging
 
-  # 3. Guarded rule with strict failure policy (abort container start if patch breaks)
+  # 3. Guarded rule with strict failure policy (abort startup if patch breaks)
   - name: enforce-csp-header
     target: /etc/nginx/conf.d/default.conf
     format: text

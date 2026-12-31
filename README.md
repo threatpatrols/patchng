@@ -1,5 +1,10 @@
 # patchng
 
+[![CI](https://github.com/threatpatrols/patchng/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/threatpatrols/patchng/actions/workflows/ci.yml)
+[![Docs](https://github.com/threatpatrols/patchng/actions/workflows/docs.yml/badge.svg?branch=main)](https://threatpatrols.github.io/patchng/)
+[![Releases](https://img.shields.io/github/v/release/threatpatrols/patchng)](https://github.com/threatpatrols/patchng/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-teal.svg)](LICENSE)
+
 **Patch Next Generation** — a tiny, zero-dependency, statically linked Rust binary for declaratively patching files across multiple formats with out-of-band `.orig` snapshots, idempotent re-runs, clean rollback, and an optional `execve` wrapper mode.
 
 Built for Linux hosts, systemd services, CI/CD pipelines, static site builds, VMs, and containers alike.

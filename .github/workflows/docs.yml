@@ -17,89 +17,23 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: docs-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
   build:
-    name: Build Zensical Site
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    if: github.event_name == 'pull_request'
+    uses: threatpatrols/github-workflows-public/.github/workflows/docs-zensical-build.yml@9a95152003a6778a0e4806f40463ab87a639f3c3 # v1.0.0
     permissions:
       contents: read
-    env:
-      UV_CACHE_DIR: /tmp/.uv-cache-docs-zensical
-      UV_LINK_MODE: copy
+    secrets:
       GOOGLE_ANALYTICS_KEY: ${{ secrets.GOOGLE_ANALYTICS_KEY }}
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-
-      - name: Install uv
-        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-          cache-dependency-glob: "docs/uv.lock"
-
-      - name: Configure GitHub Pages
-        if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
-      - name: Sync docs dependencies and build
-        env:
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/.venvs/docs-zensical
-        run: |
-          set -euo pipefail
-          cd docs
-          uv sync --locked
-
-          build_args=(--clean --strict)
-          if [ -n "${GOOGLE_ANALYTICS_KEY}" ]; then
-            tmp_config=".zensical.ci.toml"
-            trap 'rm -f "${tmp_config}"' EXIT
-            cp zensical.toml "${tmp_config}"
-            python3 - "${tmp_config}" <<'PY'
-          import json
-          import os
-          import sys
-
-          key = os.environ["GOOGLE_ANALYTICS_KEY"]
-          with open(sys.argv[1], "a", encoding="utf-8") as fh:
-              fh.write(f'\n[project.extra.analytics]\nprovider = "google"\nproperty = {json.dumps(key)}\n')
-          PY
-            build_args+=(-f "${tmp_config}")
-          fi
-
-          uv run zensical build "${build_args[@]}"
-
-      - name: Upload GitHub Pages artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        with:
-          path: "docs/site"
-
   deploy:
-    name: Deploy Zensical to GitHub Pages
-    needs: [build]
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    uses: threatpatrols/github-workflows-public/.github/workflows/docs-zensical.yml@9a95152003a6778a0e4806f40463ab87a639f3c3 # v1.0.0
+    with:
+      deploy: true
     permissions:
+      contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+    secrets:
+      GOOGLE_ANALYTICS_KEY: ${{ secrets.GOOGLE_ANALYTICS_KEY }}

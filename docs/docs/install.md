@@ -177,7 +177,7 @@ make help            # Show available targets
 make build           # Build static musl binary via Docker and export ./patchng
 make build-no-cache  # Rebuild static musl binary via Docker without cache
 make build-multiarch # Build static binaries for linux/amd64,linux/arm64 into ./dist/ with SHA256SUMS
-make test            # Run unit and integration tests inside Docker builder stage
+make test            # Run unit and integration tests inside Docker tester stage
 make clippy          # Run cargo clippy --all-targets -- -D warnings inside pinned rust-alpine container
 make fmt             # Format Rust source files in-place using rustfmt
 make fmt-check       # Check Rust formatting (cargo fmt --check)

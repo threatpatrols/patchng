@@ -4,6 +4,14 @@ All notable changes to `patchng` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-31
+
+### Changed
+- Aligned CI and Docs workflows to shared reusable workflows in `threatpatrols/github-workflows-public` (`v1.0.0`: `rust-ci.yml`, `security-rust.yml`, `docs-zensical-build.yml`, `docs-zensical.yml`).
+- Standardized maintainer and security contact email to `contact@threatpatrols.com` across `Cargo.toml`, `SECURITY.md`, `release.yml`, and documentation.
+- Restored standard Apache-2.0 appendix in `LICENSE` for accurate SPDX license detection on GitHub.
+- Updated `README.md`, Zensical docs (`index.md`, `install.md`, `security.md`, `project.md`), example comments, issue template, and `.dockerignore` for consistency across Threat Patrols repositories.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

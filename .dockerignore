@@ -2,8 +2,10 @@ target/
 dist/
 patchng
 .git/
+.github/
 .idea/
 .agents/
+_dev/
 docs/
 examples/
 README.md

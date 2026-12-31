@@ -32,7 +32,7 @@ Every official release on [GitHub Releases](https://github.com/threatpatrols/pat
 - GitHub Build Provenance & CycloneDX SBOM attestations
 
 ```bash
-VERSION=v0.2.0
+VERSION=v0.2.1
 
 curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS"
 curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS.sigstore.json"
@@ -59,7 +59,7 @@ gh attestation verify "patchng-${VERSION}-linux-amd64" -R threatpatrols/patchng 
 
 - **14-day cooldown**: All dependency updates (Rust crates, GitHub Actions, Docker base images, and Python/uv docs tooling) observe a 14-day cooldown before adoption (except urgent security fixes).
 - **Immutable references**: GitHub Actions are pinned to 40-character commit SHAs, Docker build images are pinned to multi-arch `@sha256:` digests, and lockfiles (`Cargo.lock`, `docs/uv.lock`) are committed.
-- **Automated gates**: CI runs `cargo-deny` (RustSec advisories, license allowlist, crate sources) and `actionlint` on every push and pull request.
+- **Automated gates**: CI runs `cargo-deny` (RustSec advisories, license allowlist, crate sources), `actionlint`, Trivy filesystem vulnerability scans, and OSSF Scorecard via shared workflows in `threatpatrols/github-workflows-public`.
 
 ---
 
@@ -68,4 +68,4 @@ gh attestation verify "patchng-${VERSION}-linux-amd64" -R threatpatrols/patchng 
 Please **do not** report security vulnerabilities in public GitHub issues. Report privately via:
 
 - **GitHub Security Advisories** (preferred): [threatpatrols/patchng/security/advisories/new](https://github.com/threatpatrols/patchng/security/advisories/new)
-- **Email**: `security@threatpatrols.com`
+- **Email**: [contact@threatpatrols.com](mailto:contact@threatpatrols.com) (with `security: patchng` in the subject)

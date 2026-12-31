@@ -9,63 +9,20 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
-  verify:
-    name: Format, Clippy, Test & Smoke
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  rust-ci:
+    uses: threatpatrols/github-workflows-public/.github/workflows/rust-ci.yml@9a95152003a6778a0e4806f40463ab87a639f3c3 # v1.0.0
+    with:
+      binary_name: patchng
+      use_make_targets: true
+      run_smoke: true
+      run_info: true
     permissions:
       contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Check formatting
-        run: make fmt-check
-
-      - name: Run Clippy
-        run: make clippy
-
-      - name: Build static binary and run tests
-        run: make build
-
-      - name: Run host smoke test
-        run: make smoke
-
-      - name: Inspect binary linkage and size
-        run: make info
-
-      - name: Upload linux/amd64 binary artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: patchng-linux-amd64
-          path: ./patchng
-          retention-days: 14
 
   security:
-    name: Supply-Chain, Licenses & Workflow Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    uses: threatpatrols/github-workflows-public/.github/workflows/security-rust.yml@9a95152003a6778a0e4806f40463ab87a639f3c3 # v1.0.0
     permissions:
       contents: read
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Audit advisories, licenses, and sources (cargo-deny)
-        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with:
-          command: check advisories licenses sources
-
-      - name: Lint GitHub Actions workflows (actionlint)
-        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
+      id-token: write
+      security-events: write

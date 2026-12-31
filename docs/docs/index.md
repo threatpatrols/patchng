@@ -40,7 +40,7 @@ patchng --restore          # restore all patched files from clean snapshots
 - **Pre-patch checksum guard**: Optional `expected_sha256` on any rule verifies the clean target digest before mutating.
 - **Safe out-of-band snapshots & rollback**: Snapshots originals to a dedicated `--state-dir` (never writing `.orig` or `.rej` files into target directories or public webroots), rebuilds idempotently from `.orig` on every run, auto-restores files removed from the manifest, and supports `--restore` / `PATCHNG_DISABLE=1`.
 - **Compressed sibling handling**: Automatically removes or recompresses `.gz` and `.br` siblings (`remove` | `recompress` | `ignore`).
-- **Dry-run & unified diff**: `--dry-run --diff` previews exact changes without touching disk.
+- **Dry-run, drift check & status**: `--dry-run --diff` previews exact changes without touching disk, `--check` exits `2` on drift for CI/systemd, and `--status` inspects all tracked targets.
 - **Optional wrapper & privilege drop**: Pass `-- CMD [ARGS...]` to hand off directly via `execve` (with optional `--user <user[:group]|uid[:gid]>` privilege drop) for `systemd` services or container entrypoints.
 
 ---
@@ -61,7 +61,9 @@ patchng --restore          # restore all patched files from clean snapshots
 
 ## Guided Tour
 
-- **[Installation & CLI](install.md)**: Building static musl binaries, CLI flags, environment variables, and `systemd` / container integration.
+- **[Installation & CLI](install.md)**: Pre-built packages, building static musl binaries, CLI flags, environment variables, and `systemd` / container integration.
 - **[Configuration & Formats](configuration.md)**: Complete `patchng.yaml` schema, guards, policies, and all 8 patcher format references.
-- **[How It Works](workflow.md)**: Snapshot lifecycle, idempotency, atomic writes, compressed siblings, and `--state-dir` guidelines.
+- **[How It Works](workflow.md)**: Snapshot lifecycle, upstream-change detection, atomic writes, compressed siblings, and `--state-dir` guidelines.
+- **[Security & Verification](security.md)**: Threat model, keyless Sigstore Cosign, CycloneDX SBOM, and GitHub attestation verification.
+- **[Troubleshooting](troubleshooting.md)**: Common operational issues, upstream upgrades, read-only bind mounts, and `--check` exit codes.
 - **[Examples](examples.md)**: Walkthrough of the 9 runnable examples in `examples/`.

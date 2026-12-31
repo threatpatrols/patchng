@@ -8,8 +8,8 @@ defaults:
 
 patches:
   # 1. Fixed favicon overwrite with drift protection:
-  #    `only_if_exists: true` + `on_missing: fail` ensures container startup fails loudly
-  #    if an upstream image upgrade moves or renames /app/public/favicon.ico.
+  #    `only_if_exists: true` + `on_missing: fail` ensures startup fails loudly
+  #    if an upstream upgrade moves or renames /app/public/favicon.ico.
   - name: favicon-ico
     format: overlay
     src: assets/favicon.ico
