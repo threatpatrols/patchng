@@ -182,7 +182,7 @@ jobs:
           Priority: optional
           Architecture: ${deb_arch}
           Installed-Size: ${installed_kb}
-          Maintainer: Threat Patrols Pty Ltd <info@threatpatrols.com>
+          Maintainer: Threat Patrols Pty Ltd <contact@threatpatrols.com>
           Homepage: https://threatpatrols.github.io/patchng/
           Description: Patch Next Generation - static multi-format declarative file patcher
            Zero-dependency statically linked Rust binary for declaratively patching
