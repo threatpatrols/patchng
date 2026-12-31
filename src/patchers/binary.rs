@@ -229,6 +229,10 @@ fn find_subslice(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 // --- Git Binary Patch (RFC 1924 / git base85 + zlib + git delta) ---
 
+/// Upper bound (128 MiB) on decompressed GIT binary patch payloads and delta outputs
+/// to guard against OOM/zlib-bomb inputs.
+const MAX_GIT_BINARY_BYTES: usize = 128 * 1024 * 1024;
+
 const GIT_BASE85_ALPHABET: &[u8; 85] =
     b"0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-;<=>?@^_`{|}~";
 
@@ -279,10 +283,29 @@ fn apply_git_binary_patch(input: &[u8], raw: &str) -> Result<Vec<u8>> {
         i += 1;
     }
 
-    let mut decompressed = Vec::with_capacity(expected_size);
+    if expected_size > MAX_GIT_BINARY_BYTES {
+        anyhow::bail!(
+            "GIT binary patch declared size {} exceeds limit ({} bytes)",
+            expected_size,
+            MAX_GIT_BINARY_BYTES
+        );
+    }
+
+    let mut decompressed = Vec::new();
+    decompressed
+        .try_reserve_exact(expected_size)
+        .context("failed to allocate buffer for GIT binary patch")?;
     ZlibDecoder::new(compressed.as_slice())
+        .take((MAX_GIT_BINARY_BYTES + 1) as u64)
         .read_to_end(&mut decompressed)
         .context("failed to zlib-decompress GIT binary patch")?;
+
+    if decompressed.len() > MAX_GIT_BINARY_BYTES {
+        anyhow::bail!(
+            "GIT binary patch decompressed payload exceeds limit ({} bytes)",
+            MAX_GIT_BINARY_BYTES
+        );
+    }
 
     if decompressed.len() != expected_size {
         anyhow::bail!(
@@ -351,7 +374,16 @@ fn apply_git_delta(src: &[u8], delta: &[u8]) -> Result<Vec<u8>> {
         );
     }
     let dst_size = read_git_varint(delta, &mut pos)?;
-    let mut dst = Vec::with_capacity(dst_size);
+    if dst_size > MAX_GIT_BINARY_BYTES {
+        anyhow::bail!(
+            "git delta output size {} exceeds limit ({} bytes)",
+            dst_size,
+            MAX_GIT_BINARY_BYTES
+        );
+    }
+    let mut dst = Vec::new();
+    dst.try_reserve_exact(dst_size)
+        .context("failed to allocate git delta output buffer")?;
 
     while pos < delta.len() {
         let cmd = delta[pos];
@@ -574,5 +606,15 @@ mod tests {
         );
         let out2 = apply_git_binary_patch(src, &delta_patch).unwrap();
         assert_eq!(out2, b"HELLO PATCHNG");
+    }
+
+    #[test]
+    fn git_binary_rejects_oversized_declared_payload() {
+        let huge = format!(
+            "GIT binary patch\nliteral {}\nA00000\n",
+            MAX_GIT_BINARY_BYTES + 1
+        );
+        let err = apply_git_binary_patch(b"", &huge).unwrap_err();
+        assert!(format!("{:#}", err).contains("exceeds limit"));
     }
 }

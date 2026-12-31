@@ -1,0 +1,30 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in patchng
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: patchng version
+      placeholder: "Output of `patchng --version` (e.g. patchng 0.1.1)"
+    validations:
+      required: true
+  - type: textarea
+    id: manifest
+    attributes:
+      label: Minimal patchng.yaml and reproduction steps
+      render: yaml
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Command output (--log-level debug)
+      render: shell

@@ -52,6 +52,14 @@ struct Cli {
     #[arg(long, default_value_t = false)]
     dry_run: bool,
 
+    /// Check for pending changes without writing (exits 2 if changes are needed, 0 if clean)
+    #[arg(long, default_value_t = false)]
+    check: bool,
+
+    /// Print status of all targets tracked in --state-dir and exit
+    #[arg(long, default_value_t = false)]
+    status: bool,
+
     /// Print unified diff of changes to stderr
     #[arg(long, default_value_t = false)]
     diff: bool,
@@ -111,15 +119,27 @@ impl Logger {
     }
 }
 
+enum RunOutcome {
+    Clean,
+    DriftDetected(usize),
+}
+
 fn main() {
     let cli = Cli::parse();
     let log = Logger {
         level: cli.log_level,
     };
 
-    if let Err(err) = run(&cli, &log) {
-        log.error(&format!("{:#}", err));
-        std::process::exit(1);
+    match run(&cli, &log) {
+        Ok(RunOutcome::Clean) => {}
+        Ok(RunOutcome::DriftDetected(count)) => {
+            log.info(&format!("check failed: {} pending change(s)", count));
+            std::process::exit(2);
+        }
+        Err(err) => {
+            log.error(&format!("{:#}", err));
+            std::process::exit(1);
+        }
     }
 
     if !cli.cmd.is_empty() {
@@ -137,7 +157,7 @@ fn main() {
     }
 }
 
-fn run(cli: &Cli, log: &Logger) -> Result<()> {
+fn run(cli: &Cli, log: &Logger) -> Result<RunOutcome> {
     if let Some(ref paths) = cli.make_bsdiff {
         patchers::binary::make_bsdiff_file(&paths[0], &paths[1], &paths[2])?;
         log.info(&format!(
@@ -146,13 +166,40 @@ fn run(cli: &Cli, log: &Logger) -> Result<()> {
             paths[1].display(),
             paths[2].display()
         ));
-        return Ok(());
+        return Ok(RunOutcome::Clean);
     }
 
-    let mut state = StateStore::open(cli.state_dir.clone(), cli.dry_run);
+    if cli.status {
+        let state = StateStore::open(cli.state_dir.clone(), true);
+        let report = state.status_report();
+        if report.is_empty() {
+            println!("no tracked targets in {}", state.dir().display());
+        } else {
+            for item in report {
+                let orig = item
+                    .orig_sha256
+                    .as_deref()
+                    .map(|s| &s[..s.len().min(12)])
+                    .unwrap_or("-");
+                let disk = item
+                    .disk_sha256
+                    .as_deref()
+                    .map(|s| &s[..s.len().min(12)])
+                    .unwrap_or("-");
+                println!(
+                    "{:<8}  {}  (orig:{} disk:{})",
+                    item.state, item.target, orig, disk
+                );
+            }
+        }
+        return Ok(RunOutcome::Clean);
+    }
+
+    let effective_dry_run = cli.dry_run || cli.check;
+    let mut state = StateStore::open(cli.state_dir.clone(), effective_dry_run);
     if state.is_writable() {
         log.debug(&format!("using state dir {}", state.dir().display()));
-    } else if !cli.dry_run {
+    } else if !effective_dry_run {
         log.warn(&format!(
             "state dir {} is not writable; patching in place without persistent snapshots",
             state.dir().display()
@@ -168,15 +215,26 @@ fn run(cli: &Cli, log: &Logger) -> Result<()> {
         log.info(&format!("{}, skipping patches", reason));
         let restored = state.restore_untracked(&HashSet::new(), CompressedPolicy::Remove)?;
         if restored > 0 {
-            log.info(&format!("restored {} file(s) from snapshots", restored));
+            log.info(&format!(
+                "{} {} file(s) from snapshots",
+                if effective_dry_run {
+                    "would restore"
+                } else {
+                    "restored"
+                },
+                restored
+            ));
         }
-        return Ok(());
+        if cli.check && restored > 0 {
+            return Ok(RunOutcome::DriftDetected(restored));
+        }
+        return Ok(RunOutcome::Clean);
     }
 
     let config_files = resolve_config_paths(cli)?;
     if config_files.is_empty() {
         log.info("no patchng.yaml config file found, skipping");
-        return Ok(());
+        return Ok(RunOutcome::Clean);
     }
 
     let mut manifests = Vec::with_capacity(config_files.len());
@@ -198,7 +256,7 @@ fn run(cli: &Cli, log: &Logger) -> Result<()> {
         manifests.push((manifest, patch_dir));
     }
 
-    apply_manifests(&manifests, cli, &mut state, log)
+    apply_manifests(&manifests, cli, effective_dry_run, &mut state, log)
 }
 
 fn resolve_config_paths(cli: &Cli) -> Result<Vec<PathBuf>> {
@@ -245,9 +303,10 @@ fn resolve_config_paths(cli: &Cli) -> Result<Vec<PathBuf>> {
 fn apply_manifests(
     manifests: &[(Manifest, PathBuf)],
     cli: &Cli,
+    dry_run: bool,
     state: &mut StateStore,
     log: &Logger,
-) -> Result<()> {
+) -> Result<RunOutcome> {
     // Accumulate in-memory mutations per target so multiple rules/manifests can cleanly chain
     // on the same target file starting from its clean .orig snapshot.
     let mut staged_files: BTreeMap<PathBuf, (Vec<u8>, CompressedPolicy)> = BTreeMap::new();
@@ -259,6 +318,7 @@ fn apply_manifests(
             manifest,
             patch_dir,
             cli,
+            dry_run,
             state,
             log,
             &mut staged_files,
@@ -267,17 +327,25 @@ fn apply_manifests(
         )?;
     }
 
+    for refreshed in state.take_refreshed_targets() {
+        log.info(&format!(
+            "upstream change detected on {}; {} .orig snapshot",
+            refreshed.display(),
+            if dry_run {
+                "would refresh"
+            } else {
+                "refreshed"
+            }
+        ));
+    }
+
     let mut written = 0usize;
     for (target, (content, compressed)) in staged_files {
         if state.write_target(&target, &content, compressed, cli.diff)? {
             written += 1;
             log.info(&format!(
                 "{} {}",
-                if cli.dry_run {
-                    "would patch"
-                } else {
-                    "patched"
-                },
+                if dry_run { "would patch" } else { "patched" },
                 target.display()
             ));
         } else {
@@ -295,20 +363,22 @@ fn apply_manifests(
     if restored > 0 {
         log.info(&format!(
             "{} {} previously-patched file(s) no longer in manifest",
-            if cli.dry_run {
-                "would restore"
-            } else {
-                "restored"
-            },
+            if dry_run { "would restore" } else { "restored" },
             restored
         ));
     }
 
-    if written == 0 && overlay_changed == 0 && restored == 0 {
+    let total_changes = written + overlay_changed + restored;
+    if total_changes == 0 {
         log.info("no changes needed");
+        return Ok(RunOutcome::Clean);
     }
 
-    Ok(())
+    if cli.check {
+        return Ok(RunOutcome::DriftDetected(total_changes));
+    }
+
+    Ok(RunOutcome::Clean)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -316,6 +386,7 @@ fn apply_single_manifest(
     manifest: &Manifest,
     patch_dir: &Path,
     cli: &Cli,
+    dry_run: bool,
     state: &mut StateStore,
     log: &Logger,
     staged_files: &mut BTreeMap<PathBuf, (Vec<u8>, CompressedPolicy)>,
@@ -448,11 +519,7 @@ fn apply_single_manifest(
                                 *overlay_changed += 1;
                                 log.info(&format!(
                                     "{} {}",
-                                    if cli.dry_run {
-                                        "would delete"
-                                    } else {
-                                        "deleted"
-                                    },
+                                    if dry_run { "would delete" } else { "deleted" },
                                     target.display()
                                 ));
                             }
@@ -808,6 +875,8 @@ patches:
             disable: false,
             restore: false,
             dry_run: false,
+            check: false,
+            status: false,
             diff: false,
             make_bsdiff: None,
             user: None,

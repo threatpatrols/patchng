@@ -1,0 +1,326 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://threatpatrols.github.io/patchng/schema/patchng-v1.schema.json",
+  "title": "patchng Manifest v1",
+  "description": "Declarative multi-format file patch manifest for patchng.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "const": 1,
+      "default": 1,
+      "description": "Manifest schema version (must be 1)."
+    },
+    "defaults": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "on_missing": { "$ref": "#/$defs/failurePolicy" },
+        "on_no_match": { "$ref": "#/$defs/failurePolicy" },
+        "compressed_siblings": { "$ref": "#/$defs/compressedPolicy" }
+      }
+    },
+    "patches": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/patchRule" },
+      "default": []
+    }
+  },
+  "$defs": {
+    "failurePolicy": {
+      "type": "string",
+      "enum": ["skip", "warn", "fail"],
+      "default": "warn"
+    },
+    "compressedPolicy": {
+      "type": "string",
+      "enum": ["remove", "recompress", "ignore"],
+      "default": "remove"
+    },
+    "whenGuard": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "env_set": { "type": "string" },
+        "env_not_set": { "type": "string" },
+        "env_equals": {
+          "type": "object",
+          "required": ["name", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "value": { "type": "string" }
+          }
+        },
+        "file_exists": { "type": "string" }
+      }
+    },
+    "htmlAction": {
+      "type": "string",
+      "enum": [
+        "append",
+        "prepend",
+        "before",
+        "after",
+        "replace",
+        "remove",
+        "set_inner_html",
+        "set_text",
+        "set_attr",
+        "remove_attr"
+      ]
+    },
+    "htmlOp": {
+      "type": "object",
+      "required": ["selector", "action"],
+      "additionalProperties": false,
+      "properties": {
+        "selector": { "type": "string" },
+        "action": { "$ref": "#/$defs/htmlAction" },
+        "content": { "type": "string" },
+        "from_file": { "type": "string" },
+        "attr": { "type": "string" },
+        "value": { "type": "string" },
+        "fallback_selector": { "type": "string" },
+        "fallback_action": { "$ref": "#/$defs/htmlAction" },
+        "envsubst": { "type": "boolean", "default": false }
+      }
+    },
+    "structuredOp": {
+      "type": "object",
+      "required": ["action"],
+      "oneOf": [
+        {
+          "properties": {
+            "action": { "const": "set" },
+            "path": { "type": "string" },
+            "value": {},
+            "create": { "type": "boolean", "default": true },
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "path", "value"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "merge" },
+            "path": { "type": "string" },
+            "value": {},
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "value"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "delete" },
+            "path": { "type": "string" }
+          },
+          "required": ["action", "path"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "append" },
+            "path": { "type": "string" },
+            "value": {},
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "path", "value"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "textOp": {
+      "type": "object",
+      "required": ["action"],
+      "oneOf": [
+        {
+          "properties": {
+            "action": { "const": "replace" },
+            "find": { "type": "string" },
+            "replace": { "type": "string" },
+            "from_file": { "type": "string" },
+            "all": { "type": "boolean", "default": false },
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "find"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "regex_replace" },
+            "pattern": { "type": "string" },
+            "replace": { "type": "string" },
+            "from_file": { "type": "string" },
+            "all": { "type": "boolean", "default": true },
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "pattern"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "enum": ["insert_before", "insert_after"] },
+            "anchor": { "type": "string" },
+            "content": { "type": "string" },
+            "from_file": { "type": "string" },
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "anchor"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "enum": ["prepend", "append"] },
+            "content": { "type": "string" },
+            "from_file": { "type": "string" },
+            "envsubst": { "type": "boolean", "default": false }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "remove_lines" },
+            "pattern": { "type": "string" },
+            "regex": { "type": "boolean", "default": false }
+          },
+          "required": ["action", "pattern"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "binaryOp": {
+      "type": "object",
+      "required": ["action"],
+      "oneOf": [
+        {
+          "properties": {
+            "action": { "const": "replace_hex" },
+            "find": { "type": "string" },
+            "replace": { "type": "string" },
+            "same_length": { "type": "boolean", "default": true },
+            "all": { "type": "boolean", "default": false },
+            "offset": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["action", "find", "replace"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "replace_bytes" },
+            "find": { "type": "string" },
+            "replace": { "type": "string" },
+            "same_length": { "type": "boolean", "default": true },
+            "pad_byte": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "all": { "type": "boolean", "default": false },
+            "offset": { "type": "integer", "minimum": 0 }
+          },
+          "required": ["action", "find", "replace"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "write_at" },
+            "offset": { "type": "integer", "minimum": 0 },
+            "hex": { "type": "string" },
+            "bytes": { "type": "string" }
+          },
+          "required": ["action", "offset"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "bsdiff" },
+            "from_file": { "type": "string" }
+          },
+          "required": ["action", "from_file"],
+          "additionalProperties": false
+        },
+        {
+          "properties": {
+            "action": { "const": "git_binary" },
+            "content": { "type": "string" },
+            "from_file": { "type": "string" }
+          },
+          "required": ["action"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "patchRule": {
+      "type": "object",
+      "required": ["format"],
+      "properties": {
+        "name": { "type": "string" },
+        "target": { "type": "string" },
+        "glob": { "type": "string" },
+        "format": {
+          "type": "string",
+          "enum": ["html", "json", "yaml", "toml", "text", "diff", "binary", "overlay"]
+        },
+        "when": { "$ref": "#/$defs/whenGuard" },
+        "expected_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{64}$"
+        },
+        "on_missing": { "$ref": "#/$defs/failurePolicy" },
+        "on_no_match": { "$ref": "#/$defs/failurePolicy" },
+        "compressed_siblings": { "$ref": "#/$defs/compressedPolicy" },
+        "pretty": { "type": "boolean", "default": true },
+        "ops": { "type": "array" },
+        "content": { "type": "string" },
+        "from_file": { "type": "string" },
+        "base_dir": { "type": "string" },
+        "strip": { "type": "integer", "minimum": 0 },
+        "fuzz": { "type": "integer", "minimum": 0, "default": 0 },
+        "ignore_crlf": { "type": "boolean", "default": false },
+        "ignore_whitespace": { "type": "boolean", "default": false },
+        "detect_already_applied": { "type": "boolean", "default": true },
+        "src": { "type": "string" },
+        "dest": { "type": "string" },
+        "dest_glob": { "type": "string" },
+        "only_if_exists": { "type": "boolean", "default": false },
+        "envsubst": { "type": "boolean", "default": false }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "format": { "const": "html" } } },
+          "then": {
+            "required": ["ops"],
+            "properties": { "ops": { "items": { "$ref": "#/$defs/htmlOp" } } }
+          }
+        },
+        {
+          "if": { "properties": { "format": { "enum": ["json", "yaml", "toml"] } } },
+          "then": {
+            "required": ["ops"],
+            "properties": { "ops": { "items": { "$ref": "#/$defs/structuredOp" } } }
+          }
+        },
+        {
+          "if": { "properties": { "format": { "const": "text" } } },
+          "then": {
+            "required": ["ops"],
+            "properties": { "ops": { "items": { "$ref": "#/$defs/textOp" } } }
+          }
+        },
+        {
+          "if": { "properties": { "format": { "const": "binary" } } },
+          "then": {
+            "required": ["ops"],
+            "properties": { "ops": { "items": { "$ref": "#/$defs/binaryOp" } } }
+          }
+        },
+        {
+          "if": { "properties": { "format": { "const": "overlay" } } },
+          "then": {
+            "required": ["src"]
+          }
+        }
+      ]
+    }
+  }
+}

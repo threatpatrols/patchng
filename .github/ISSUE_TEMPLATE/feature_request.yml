@@ -1,0 +1,16 @@
+name: Feature Request
+description: Propose a new patcher format, CLI option, or enhancement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to patch or automate?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed manifest syntax or CLI behavior
+      render: yaml

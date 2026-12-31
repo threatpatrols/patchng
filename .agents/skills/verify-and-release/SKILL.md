@@ -28,20 +28,17 @@ Verify from `make info`:
 
 ## Dependency Updates
 
-When changing dependencies in `Cargo.toml`:
+All ecosystems are dependencies and must follow the **14-day cooldown** and **immutable reference (hash/digest)** policy (matching `.github/dependabot.yml` and `docs/pyproject.toml`):
 
-1. Run `make lock` to regenerate `Cargo.lock` with the pinned Rust toolchain.
-2. Run `make build-no-cache` to verify a clean dependency build from scratch.
-3. Audit `make info` for binary size impact and confirm no dynamic linkage was introduced.
+- **Rust crates** (`Cargo.toml` / `Cargo.lock`): Apply updates ≥14 days old, then run `make lock` (or apply verified Dependabot lockfile updates), `make clippy`, and `make build-no-cache`. Audit `make info` for binary size impact and confirm no dynamic linkage was introduced.
+- **GitHub Actions** (`.github/workflows/*.yml`): Treat workflow actions as dependencies; update to releases ≥14 days old and always pin to the full 40-character commit SHA with a `# vX.Y.Z` comment.
+- **Docker base images** (`Dockerfile` / `Makefile`): Keep the Rust Alpine base image updated (≥14 days old) and pinned to its multi-arch `@sha256:...` manifest digest.
+- **Docs tooling** (`docs/pyproject.toml` / `docs/uv.lock`): Keep `exclude-newer = "14 days ago"` in `docs/pyproject.toml` and verify with `make docs-sync && make docs-build`.
 
 ## Cutting a Release
 
-1. Bump `version` in `Cargo.toml` and run `make lock`.
-2. Update `README.md` if features, flags, or binary size notes changed.
-3. Run the full Pre-Commit Verification Gate above.
-4. Build multi-arch release artifacts (`linux/amd64` + `linux/arm64`) and checksums:
-   ```bash
-   make build-multiarch
-   ```
-   Verify `dist/SHA256SUMS` lists both platform binaries.
+1. Check open Dependabot PRs / remote branches (`git fetch origin`) and apply any eligible updates across Rust, GitHub Actions, Docker, and docs.
+2. Bump `version` in `Cargo.toml`, update `Cargo.lock` and `docs/docs/install.md` if applicable.
+3. Update `README.md` if features, flags, or binary size notes changed.
+4. Run the full Pre-Commit Verification Gate above (plus `make docs-build`).
 5. Commit changes and create an annotated tag `vX.Y.Z` (only push if explicitly requested by the user).

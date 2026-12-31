@@ -112,66 +112,63 @@ fn run_single_op(
 
     let output = rewrite_str(
         input,
-        RewriteStrSettings {
-            element_content_handlers: vec![(
-                Cow::Owned(selector),
-                ElementContentHandlers::default().element(move |el: &mut Element<'_, '_>| {
-                    matched_ref.set(true);
-                    match action {
-                        HtmlAction::Append => {
-                            if let Some(ref s) = payload {
-                                el.append(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::Prepend => {
-                            if let Some(ref s) = payload {
-                                el.prepend(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::Before => {
-                            if let Some(ref s) = payload {
-                                el.before(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::After => {
-                            if let Some(ref s) = payload {
-                                el.after(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::Replace => {
-                            if let Some(ref s) = payload {
-                                el.replace(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::Remove => {
-                            el.remove();
-                        }
-                        HtmlAction::SetInnerHtml => {
-                            if let Some(ref s) = payload {
-                                el.set_inner_content(s, ContentType::Html);
-                            }
-                        }
-                        HtmlAction::SetText => {
-                            if let Some(ref s) = payload {
-                                el.set_inner_content(s, ContentType::Text);
-                            }
-                        }
-                        HtmlAction::SetAttr => {
-                            if let (Some(ref a), Some(ref v)) = (&attr_name, &payload) {
-                                el.set_attribute(a, v)?;
-                            }
-                        }
-                        HtmlAction::RemoveAttr => {
-                            if let Some(ref a) = attr_name {
-                                el.remove_attribute(a);
-                            }
+        RewriteStrSettings::new().append_element_content_handler((
+            Cow::Owned(selector),
+            ElementContentHandlers::default().element(move |el: &mut Element<'_, '_>| {
+                matched_ref.set(true);
+                match action {
+                    HtmlAction::Append => {
+                        if let Some(ref s) = payload {
+                            el.append(s, ContentType::Html);
                         }
                     }
-                    Ok(())
-                }),
-            )],
-            ..RewriteStrSettings::default()
-        },
+                    HtmlAction::Prepend => {
+                        if let Some(ref s) = payload {
+                            el.prepend(s, ContentType::Html);
+                        }
+                    }
+                    HtmlAction::Before => {
+                        if let Some(ref s) = payload {
+                            el.before(s, ContentType::Html);
+                        }
+                    }
+                    HtmlAction::After => {
+                        if let Some(ref s) = payload {
+                            el.after(s, ContentType::Html);
+                        }
+                    }
+                    HtmlAction::Replace => {
+                        if let Some(ref s) = payload {
+                            el.replace(s, ContentType::Html);
+                        }
+                    }
+                    HtmlAction::Remove => {
+                        el.remove();
+                    }
+                    HtmlAction::SetInnerHtml => {
+                        if let Some(ref s) = payload {
+                            el.set_inner_content(s, ContentType::Html);
+                        }
+                    }
+                    HtmlAction::SetText => {
+                        if let Some(ref s) = payload {
+                            el.set_inner_content(s, ContentType::Text);
+                        }
+                    }
+                    HtmlAction::SetAttr => {
+                        if let (Some(ref a), Some(ref v)) = (&attr_name, &payload) {
+                            el.set_attribute(a, v)?;
+                        }
+                    }
+                    HtmlAction::RemoveAttr => {
+                        if let Some(ref a) = attr_name {
+                            el.remove_attribute(a);
+                        }
+                    }
+                }
+                Ok(())
+            }),
+        )),
     )?;
 
     Ok((output, matched.get()))

@@ -30,15 +30,25 @@ struct SnapshotEntry {
     last_patched_sha256: Option<String>,
 }
 
+pub struct TargetStatus {
+    pub target: String,
+    pub state: &'static str,
+    pub orig_sha256: Option<String>,
+    pub disk_sha256: Option<String>,
+}
+
 pub struct StateStore {
     dir: PathBuf,
     dry_run: bool,
     index: StateIndex,
     writable: bool,
+    refreshed_targets: Vec<PathBuf>,
 }
 
 impl StateStore {
     pub fn open(preferred_dir: Option<PathBuf>, dry_run: bool) -> Self {
+        let euid = nix::unistd::geteuid().as_raw();
+        let tmp_fallback = PathBuf::from(format!("/tmp/.patchng-state-{}", euid));
         let candidates: Vec<PathBuf> = if let Some(d) = preferred_dir {
             vec![d]
         } else {
@@ -48,7 +58,7 @@ impl StateStore {
                     list.push(PathBuf::from(home).join(".patchng-state"));
                 }
             }
-            list.push(PathBuf::from("/tmp/.patchng-state"));
+            list.push(tmp_fallback.clone());
             list
         };
 
@@ -56,6 +66,10 @@ impl StateStore {
         let mut writable = false;
 
         for cand in &candidates {
+            let is_tmp_fallback = cand == &tmp_fallback;
+            if is_tmp_fallback && !is_safe_tmp_state_dir(cand, euid) {
+                continue;
+            }
             if dry_run {
                 if cand.join("index.json").exists() {
                     chosen = cand.clone();
@@ -65,6 +79,12 @@ impl StateStore {
                 continue;
             }
             if fs::create_dir_all(cand.join("snapshots")).is_ok() {
+                if is_tmp_fallback {
+                    let _ = fs::set_permissions(cand, fs::Permissions::from_mode(0o700));
+                    if !is_safe_tmp_state_dir(cand, euid) {
+                        continue;
+                    }
+                }
                 // Probe write access
                 let probe = cand.join(".probe");
                 if fs::write(&probe, b"").is_ok() {
@@ -91,7 +111,44 @@ impl StateStore {
             dry_run,
             index,
             writable,
+            refreshed_targets: Vec::new(),
         }
+    }
+
+    pub fn take_refreshed_targets(&mut self) -> Vec<PathBuf> {
+        std::mem::take(&mut self.refreshed_targets)
+    }
+
+    pub fn status_report(&self) -> Vec<TargetStatus> {
+        self.index
+            .entries
+            .values()
+            .map(|entry| {
+                let target_path = Path::new(&entry.target);
+                let disk_bytes = fs::read(target_path).ok();
+                let disk_sha = disk_bytes.as_deref().map(sha256_hex);
+                let state = if entry.existed {
+                    match &disk_sha {
+                        None => "deleted",
+                        Some(sha) if entry.orig_sha256.as_deref() == Some(sha.as_str()) => "clean",
+                        Some(sha) if entry.last_patched_sha256.as_deref() == Some(sha.as_str()) => {
+                            "patched"
+                        }
+                        Some(_) => "drifted",
+                    }
+                } else if target_path.exists() {
+                    "created"
+                } else {
+                    "missing"
+                };
+                TargetStatus {
+                    target: entry.target.clone(),
+                    state,
+                    orig_sha256: entry.orig_sha256.clone(),
+                    disk_sha256: disk_sha,
+                }
+            })
+            .collect()
     }
 
     pub fn dir(&self) -> &Path {
@@ -103,15 +160,42 @@ impl StateStore {
     }
 
     /// Reads the clean base bytes for a target file (from snapshot if present, otherwise from disk
-    /// after creating a snapshot first).
+    /// after creating a snapshot first). If the on-disk file was modified out-of-band (for example
+    /// by an upstream package upgrade) so it matches neither `last_patched_sha256` nor
+    /// `orig_sha256`, the snapshot is refreshed from the new on-disk baseline.
     pub fn load_base_bytes(&mut self, target: &Path) -> Result<Option<Vec<u8>>> {
         let key = path_key(target);
-        if let Some(entry) = self.index.entries.get(&key) {
+        if let Some(entry) = self.index.entries.get(&key).cloned() {
             if !entry.existed {
                 return Ok(None);
             }
             let snap_path = self.dir.join("snapshots").join(&entry.snapshot_file);
             if snap_path.exists() {
+                if let Ok(disk_data) = fs::read(target) {
+                    let disk_sha = sha256_hex(&disk_data);
+                    let matches_patched =
+                        entry.last_patched_sha256.as_deref() == Some(disk_sha.as_str());
+                    let matches_orig = entry.orig_sha256.as_deref() == Some(disk_sha.as_str());
+                    if !matches_patched && !matches_orig {
+                        // Upstream package upgrade or out-of-band edit detected: refresh baseline
+                        if !self.dry_run && self.writable {
+                            let meta = fs::metadata(target).ok();
+                            fs::write(&snap_path, &disk_data).with_context(|| {
+                                format!("failed to refresh snapshot {}", snap_path.display())
+                            })?;
+                            if let Some(e) = self.index.entries.get_mut(&key) {
+                                e.orig_sha256 = Some(disk_sha);
+                                e.last_patched_sha256 = None;
+                                e.mode = meta.as_ref().map(|m| m.permissions().mode());
+                                e.uid = meta.as_ref().map(|m| m.uid());
+                                e.gid = meta.as_ref().map(|m| m.gid());
+                            }
+                            self.save_index()?;
+                        }
+                        self.refreshed_targets.push(target.to_path_buf());
+                        return Ok(Some(disk_data));
+                    }
+                }
                 let data = fs::read(&snap_path)
                     .with_context(|| format!("failed to read snapshot {}", snap_path.display()))?;
                 return Ok(Some(data));
@@ -321,6 +405,14 @@ impl StateStore {
         let path = self.dir.join("index.json");
         let body = serde_json::to_string_pretty(&self.index)?;
         atomic_or_inplace_write(&path, body.as_bytes(), Some(0o600), None, None)
+    }
+}
+
+fn is_safe_tmp_state_dir(path: &Path, expected_uid: u32) -> bool {
+    match fs::symlink_metadata(path) {
+        Ok(meta) => !meta.file_type().is_symlink() && meta.is_dir() && meta.uid() == expected_uid,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
     }
 }
 

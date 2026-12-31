@@ -16,7 +16,10 @@ nav = [
         { "Install" = "install.md" },
         { "Configuration & Formats" = "configuration.md" },
         { "Workflow" = "workflow.md" },
+        { "Security & Verification" = "security.md" },
+        { "Troubleshooting" = "troubleshooting.md" },
         { "Other" = [
+            "changelog.md",
             "project.md",
             "license.md",
         ] },

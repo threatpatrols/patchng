@@ -81,10 +81,12 @@ patchng [OPTIONS] [-- CMD [ARGS...]]
 | --- | --- | --- | --- |
 | `-c, --config <PATH>` | `PATCHNG_CONFIG` | Auto-discovers `./patchng.yaml`, `/etc/patchng/patchng.yaml`, `/app/patchng/patchng.yaml` | YAML patch manifest file or `conf.d/` directory of `*.yaml`/`*.yml` files |
 | `-d, --patch-dir <DIR>` | `PATCHNG_DIR` | Parent directory of config | Base dir for relative `from_file` / `overlay` paths |
-| `--state-dir <DIR>` | `PATCHNG_STATE_DIR` | `/var/lib/patchng` (fallback `$HOME/.patchng-state`, `/tmp/.patchng-state`) | Snapshot storage directory |
+| `--state-dir <DIR>` | `PATCHNG_STATE_DIR` | `/var/lib/patchng` (fallback `$HOME/.patchng-state`, `/tmp/.patchng-state-<uid>`) | Snapshot storage directory |
 | `--disable` | `PATCHNG_DISABLE` | `false` | Skip patching and restore snapshots |
 | `--restore` | — | `false` | Restore all snapshotted files |
 | `--dry-run` | — | `false` | Compute patches without writing |
+| `--check` | — | `false` | Non-mutating drift check (exits `2` if changes pending, `0` if clean) |
+| `--status` | — | `false` | Print status of all targets tracked in `--state-dir` and exit |
 | `--diff` | — | `false` | Print unified diffs to stderr |
 | `--make-bsdiff <OLD> <NEW> <OUT>` | — | — | Generate a `.bsdiff` binary delta file from `OLD` → `NEW` and exit |
 | `-u, --user <USER[:GROUP]>` | `PATCHNG_USER` | — | Drop privileges (clears supplementary groups) to named `user[:group]` or `uid[:gid]` before `execve` |
@@ -93,6 +95,12 @@ patchng [OPTIONS] [-- CMD [ARGS...]]
 ## Configuration (`patchng.yaml`)
 
 If `--config` is omitted, `patchng` checks `--patch-dir` (or `.`, `/etc/patchng`, `/app/patchng`) for `patchng.yaml` / `patchng.yml`. If no config file is found, it logs and exits (or proceeds to `execve` if `-- CMD` was provided).
+
+Editor autocomplete and validation are available via the published JSON Schema — add this comment to the top of your `patchng.yaml`:
+
+```yaml
+# yaml-language-server: $schema=https://threatpatrols.github.io/patchng/schema/patchng-v1.schema.json
+```
 
 ### Top-Level Structure
 
@@ -249,6 +257,11 @@ See [`examples/`](examples/) for complete manifests across standalone hosts, sys
 - [`examples/07-multi-file-git-diff/`](examples/07-multi-file-git-diff/) — Applying a multi-file `git diff` `.diff` file (`base_dir`, `strip: 1`, modify + create + delete, `fuzz`, `ignore_crlf`, `ignore_whitespace`, and `detect_already_applied`).
 - [`examples/08-container-entrypoint/`](examples/08-container-entrypoint/) — Using `patchng` as a Docker/container PID 1 entrypoint wrapper (`compose.yaml`).
 - [`examples/09-binary-patching/`](examples/09-binary-patching/) — Pre-patch `expected_sha256` guard, `replace_hex`, `replace_bytes` (with `pad_byte: 0`), `write_at`, `bsdiff` deltas, and `git_binary` patches.
+
+## Security & Changelog
+
+- See [SECURITY.md](SECURITY.md) (and the [Security & Verification guide](https://threatpatrols.github.io/patchng/security/)) for vulnerability reporting and Cosign/SBOM/attestation verification.
+- See [CHANGELOG.md](CHANGELOG.md) for release history and [CONTRIBUTING.md](CONTRIBUTING.md) for contribution guidelines.
 
 ## License
 

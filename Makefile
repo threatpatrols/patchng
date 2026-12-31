@@ -1,8 +1,7 @@
 .DEFAULT_GOAL := help
 
 BINARY       := patchng
-RUST_VERSION := 1.101.0
-RUST_IMAGE   := rust:$(RUST_VERSION)-alpine
+RUST_IMAGE   := rust:1.101.0-alpine@sha256:8d4d01b8a90fa378730b35ca7a07c6dae02c95a3b4ca5e4905807206f26ae997
 DOCKER_OPTS  ?= --progress plain
 PLATFORMS    ?= linux/amd64,linux/arm64
 DOCS_UV      := UV_PROJECT_ENVIRONMENT=$(HOME)/.local/venvs/patchng-docs UV_CACHE_DIR=/tmp/.uv-cache-patchng-docs UV_LINK_MODE=copy uv
@@ -14,7 +13,7 @@ help: ## Show available targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-16s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 build: ## Build static musl binary via Docker and export ./patchng
-	docker build $(DOCKER_OPTS) --build-arg RUST_VERSION=$(RUST_VERSION) --output type=local,dest=. .
+	docker build $(DOCKER_OPTS) --output type=local,dest=. .
 	chmod +x ./$(BINARY)
 	ls -lh ./$(BINARY)
 	./$(BINARY) --version
@@ -26,12 +25,11 @@ build-multiarch: ## Build static binaries for $(PLATFORMS) into ./dist/ with SHA
 	mkdir -p dist
 	docker buildx build $(DOCKER_OPTS) \
 		--platform $(PLATFORMS) \
-		--build-arg RUST_VERSION=$(RUST_VERSION) \
 		--output type=local,dest=dist .
 	@cd dist && find . -type f -name '$(BINARY)' | sort | xargs sha256sum > SHA256SUMS && cat SHA256SUMS
 
 test: ## Run unit and integration tests inside Docker tester stage
-	docker build $(DOCKER_OPTS) --build-arg RUST_VERSION=$(RUST_VERSION) --target tester .
+	docker build $(DOCKER_OPTS) --target tester .
 
 clippy: ## Run cargo clippy lints inside pinned rust-alpine container
 	docker run --rm -v "$(CURDIR):/src:ro" -w /src $(RUST_IMAGE) \

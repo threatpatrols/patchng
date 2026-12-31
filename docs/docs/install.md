@@ -18,7 +18,7 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "Raw Binary"
 
     ```bash
-    VERSION=v0.1.1
+    VERSION="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
     ARCH=amd64   # or arm64
     curl -fsSL "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/patchng-${VERSION}-linux-${ARCH}" \
       -o /usr/local/bin/patchng
@@ -29,25 +29,27 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 === "Debian / Ubuntu (.deb)"
 
     ```bash
-    VERSION=0.1.1
+    TAG="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
+    VERSION="${TAG#v}"
     ARCH=amd64   # or arm64
-    curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/v${VERSION}/patchng_${VERSION}_${ARCH}.deb"
+    curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${TAG}/patchng_${VERSION}_${ARCH}.deb"
     sudo dpkg -i "patchng_${VERSION}_${ARCH}.deb"
     ```
 
 === "RHEL / Fedora (.rpm)"
 
     ```bash
-    VERSION=0.1.1
+    TAG="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
+    VERSION="${TAG#v}"
     ARCH=x86_64  # or aarch64
-    curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/v${VERSION}/patchng-${VERSION}-1.${ARCH}.rpm"
+    curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${TAG}/patchng-${VERSION}-1.${ARCH}.rpm"
     sudo rpm -i "patchng-${VERSION}-1.${ARCH}.rpm"
     ```
 
 === "Verify Checksum, Signature & Attestations"
 
     ```bash
-    VERSION=v0.1.1
+    VERSION="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS"
     curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS.sigstore.json"
 
@@ -95,10 +97,12 @@ patchng [OPTIONS] [-- CMD [ARGS...]]
 | --- | --- | --- | --- |
 | `-c, --config <PATH>` | `PATCHNG_CONFIG` | Auto-discovers `./patchng.yaml`, `/etc/patchng/patchng.yaml`, `/app/patchng/patchng.yaml` | YAML patch manifest file or `conf.d/` directory of sorted `*.yaml`/`*.yml` files |
 | `-d, --patch-dir <DIR>` | `PATCHNG_DIR` | Parent directory of config | Base directory for relative `from_file` and `overlay` paths |
-| `--state-dir <DIR>` | `PATCHNG_STATE_DIR` | `/var/lib/patchng` (fallback `$HOME/.patchng-state`, `/tmp/.patchng-state`) | Out-of-band snapshot storage directory |
+| `--state-dir <DIR>` | `PATCHNG_STATE_DIR` | `/var/lib/patchng` (fallback `$HOME/.patchng-state`, `/tmp/.patchng-state-<uid>`) | Out-of-band snapshot storage directory |
 | `--disable` | `PATCHNG_DISABLE` | `false` | Skip patching and restore any previously snapshotted targets |
 | `--restore` | — | `false` | Restore all snapshotted files to their original state without applying patches |
 | `--dry-run` | — | `false` | Compute patches without writing any files |
+| `--check` | — | `false` | Check for pending changes without writing (exits `2` if drift detected, `0` if clean) |
+| `--status` | — | `false` | Print status of all targets tracked in `--state-dir` and exit |
 | `--diff` | — | `false` | Print unified diffs of changes to stderr |
 | `--make-bsdiff <OLD> <NEW> <OUT>` | — | — | Generate a `.bsdiff` binary delta file from `OLD` to `NEW` and exit |
 | `-u, --user <USER[:GROUP]>` | `PATCHNG_USER` | — | Drop privileges (clears supplementary groups) to named `user[:group]` or numeric `uid[:gid]` before `execve` |

@@ -33,6 +33,22 @@ description: Core architecture, design guardrails, build workflow, and testing c
    - Keep binary size tight (~4 MB; `Cargo.toml` uses `opt-level = "z"`, `lto = true`, `codegen-units = 1`, `panic = "abort"`, `strip = true`). Consider optional Cargo feature flags for heavy new formats.
 5. **General-purpose Linux positioning**: Keep docs, CLI help, and examples general-purpose Linux (hosts, `systemd`, CI/CD, static sites, VMs, containers) — never Docker-only, and never include proprietary or deployment-specific names.
 
+## Dependency & Supply-Chain Policy
+
+Dependencies across **all** ecosystems must be actively maintained, not just Rust crates:
+
+- **Covered ecosystems**:
+  - Rust crates (`Cargo.toml`, `Cargo.lock`)
+  - GitHub Actions (`.github/workflows/*.yml`)
+  - Docker base images (`Dockerfile`, `Makefile`)
+  - Python/uv documentation tooling (`docs/pyproject.toml`, `docs/uv.lock`)
+- **14-day cooldown period**: Apply available dependency updates once they have passed a **14-day cooldown** since publication to allow SBOM/vulnerability/malware detection (matching `.github/dependabot.yml` `cooldown.default-days: 14` and `docs/pyproject.toml` `exclude-newer = "14 days ago"`). Only bypass the cooldown for urgent security fixes.
+- **Immutable references (hashes/digests/lockfiles)**: Always use immutable references wherever supported:
+  - **GitHub Actions**: Pin every `uses:` to a full 40-character commit SHA with a version comment (e.g., `uses: actions/checkout@<sha> # v7.0.1`). Never use floating tags (`@v4`, `@main`).
+  - **Docker images**: Pin exact version tags and immutable `@sha256:...` multi-arch manifest digests in `Dockerfile` and `Makefile`.
+  - **Lockfiles**: Commit and keep `Cargo.lock` and `docs/uv.lock` strictly in sync with their manifests.
+- **Check pending updates before release**: Fetch remote branches / check open Dependabot PRs before cutting a release so eligible updates are folded in and verified before tagging.
+
 ## Build, Lint, and Test Workflow
 
 Prefer the `Makefile` targets (which run inside the pinned `rust:1.101.0-alpine` Docker image so results match CI and releases regardless of host Rust toolchain):

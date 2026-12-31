@@ -2,6 +2,13 @@
 
 If `--config` is omitted, `patchng` checks `--patch-dir` (or `.`, `/etc/patchng`, `/app/patchng`) for `patchng.yaml` / `patchng.yml`. If no config file is found, it logs and exits cleanly (or proceeds to `execve` if `-- CMD` was provided).
 
+!!! tip "Editor autocomplete & validation (JSON Schema)"
+    Add this header to the top of your `patchng.yaml` to enable schema validation and autocomplete in VS Code, JetBrains IDEs, and `yaml-language-server`:
+
+    ```yaml
+    # yaml-language-server: $schema=https://threatpatrols.github.io/patchng/schema/patchng-v1.schema.json
+    ```
+
 ---
 
 ## Top-Level Manifest Structure

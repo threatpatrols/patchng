@@ -1,6 +1,5 @@
 # --- Stage 1: Base toolchain & dependency manifests ---
-ARG RUST_VERSION=1.101.0
-FROM rust:${RUST_VERSION}-alpine AS base
+FROM rust:1.101.0-alpine@sha256:8d4d01b8a90fa378730b35ca7a07c6dae02c95a3b4ca5e4905807206f26ae997 AS base
 
 RUN apk add --no-cache musl-dev file
 

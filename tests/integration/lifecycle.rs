@@ -250,3 +250,112 @@ patches:
     // Verify ignore left b.html.gz untouched
     assert_eq!(fs::read(&t2_gz).unwrap(), b"untouched-gz");
 }
+
+#[test]
+fn upstream_upgrade_refreshes_snapshot_and_status_check_modes() {
+    let dir = tempdir().unwrap();
+    let state = dir.path().join("state");
+    let target = dir.path().join("index.html");
+    let orig_v1 = "<html><head><title>Upstream</title></head><body>v1</body></html>\n";
+    let orig_v2 = "<html><head><title>Upstream</title></head><body>v2-upgraded</body></html>\n";
+    fs::write(&target, orig_v1).unwrap();
+
+    let cfg = dir.path().join("patchng.yaml");
+    fs::write(
+        &cfg,
+        format!(
+            "version: 1\npatches:\n  - name: brand\n    target: \"{}\"\n    format: html\n    ops:\n      - selector: title\n        action: set_text\n        content: Branded\n",
+            target.display()
+        ),
+    )
+    .unwrap();
+
+    // 1. --check before apply exits 2 and does not mutate disk
+    let chk1 = run_patchng(
+        &[
+            "--config",
+            cfg.to_str().unwrap(),
+            "--state-dir",
+            state.to_str().unwrap(),
+            "--check",
+        ],
+        &[],
+    );
+    assert_eq!(chk1.status.code(), Some(2));
+    assert_eq!(fs::read_to_string(&target).unwrap(), orig_v1);
+
+    // 2. Apply patch
+    let apply1 = run_patchng(
+        &[
+            "--config",
+            cfg.to_str().unwrap(),
+            "--state-dir",
+            state.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert!(apply1.status.success());
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "<html><head><title>Branded</title></head><body>v1</body></html>\n"
+    );
+
+    // 3. --check after apply exits 0
+    let chk2 = run_patchng(
+        &[
+            "--config",
+            cfg.to_str().unwrap(),
+            "--state-dir",
+            state.to_str().unwrap(),
+            "--check",
+        ],
+        &[],
+    );
+    assert_eq!(chk2.status.code(), Some(0));
+
+    // 4. --status reports "patched"
+    let st1 = run_patchng(&["--state-dir", state.to_str().unwrap(), "--status"], &[]);
+    assert!(st1.status.success());
+    let st1_out = String::from_utf8_lossy(&st1.stdout);
+    assert!(st1_out.contains("patched"), "stdout: {}", st1_out);
+
+    // 5. Simulate upstream package upgrade overwriting target on disk
+    fs::write(&target, orig_v2).unwrap();
+
+    // --status now reports "drifted"
+    let st2 = run_patchng(&["--state-dir", state.to_str().unwrap(), "--status"], &[]);
+    assert!(st2.status.success());
+    let st2_out = String::from_utf8_lossy(&st2.stdout);
+    assert!(st2_out.contains("drifted"), "stdout: {}", st2_out);
+
+    // Re-running patchng detects upstream upgrade, refreshes .orig to v2, and applies patch on v2
+    let apply2 = run_patchng(
+        &[
+            "--config",
+            cfg.to_str().unwrap(),
+            "--state-dir",
+            state.to_str().unwrap(),
+        ],
+        &[],
+    );
+    assert!(apply2.status.success());
+    assert!(String::from_utf8_lossy(&apply2.stderr).contains("upstream change detected"));
+    assert_eq!(
+        fs::read_to_string(&target).unwrap(),
+        "<html><head><title>Branded</title></head><body>v2-upgraded</body></html>\n"
+    );
+
+    // --restore now restores the refreshed v2 upstream file (not stale v1)
+    let rest = run_patchng(
+        &[
+            "--config",
+            cfg.to_str().unwrap(),
+            "--state-dir",
+            state.to_str().unwrap(),
+            "--restore",
+        ],
+        &[],
+    );
+    assert!(rest.status.success());
+    assert_eq!(fs::read_to_string(&target).unwrap(), orig_v2);
+}

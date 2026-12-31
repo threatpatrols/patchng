@@ -38,9 +38,9 @@ If `--state-dir` is not explicitly set, `patchng` probes in order:
 
 1. `/var/lib/patchng`
 2. `$HOME/.patchng-state`
-3. `/tmp/.patchng-state`
+3. `/tmp/.patchng-state-<uid>` (created `0700`, verified non-symlink and owned by the current UID)
 
-On every subsequent run, `patchng` loads the clean `.orig` baseline from `--state-dir` and replays the manifest rules in memory before writing the final output once. This provides three core guarantees:
+On every subsequent run, `patchng` loads the clean `.orig` baseline from `--state-dir` and replays the manifest rules in memory before writing the final output once. If an upstream package upgrade (`apt`/`dnf`) modified a tracked file on disk out-of-band (matching neither `last_patched_sha256` nor `orig_sha256`), `patchng` automatically refreshes the `.orig` snapshot from the new upstream file and re-applies your rules cleanly on top of it. This provides three core guarantees:
 
 1. **Idempotent re-runs**: Re-running `patchng` across service restarts, configuration management runs, or reboots never double-injects HTML tags or fails unified diffs against already-patched lines.
 2. **Clean rollback & automatic rule-removal restore**:
