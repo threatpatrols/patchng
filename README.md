@@ -23,11 +23,11 @@ Full documentation is available at **[threatpatrols.github.io/patchng](https://t
   - `diff` — single- and multi-file unified `.diff`/`.patch` engine with `base_dir` + `strip` (`-pN`), opt-in `fuzz`, `ignore_crlf`, `ignore_whitespace`, already-applied detection, and per-hunk diagnostics
   - `binary` — byte/hex find-and-replace (with `same_length` safety guard & `pad_byte`), offset writes, `bsdiff` deltas, and `GIT binary patch` (`literal` & `delta`)
   - `overlay` — binary & text file/directory replacement with `only_if_exists`, `dest_glob`, and `envsubst`
-- **Pre-patch checksum guard**: Optional `expected_sha256` on any rule verifies the clean target digest before mutating.
+- **Pre-patch checksum guard**: Optional `expected_sha256` on single-file, glob, and `overlay` rules verifies the clean target digest before mutating.
 - **Safe out-of-band snapshots & rollback**: Snapshots originals to a dedicated state directory (never writing `.orig` or `.rej` files into public webroots), rebuilds idempotently from `.orig` on every run, auto-restores files removed from the manifest, and supports `--restore` / `PATCHNG_DISABLE=1`.
 - **Compressed sibling handling**: Automatically removes or recompresses `.gz` and `.br` siblings (`remove` | `recompress` | `ignore`).
-- **Dry-run & unified diff**: `--dry-run --diff` previews exact changes without touching disk.
-- **Optional wrapper & privilege drop**: Pass `-- CMD [ARGS...]` to hand off directly via `execve` (with optional `--user <uid[:gid]>` privilege drop) for systemd services or container entrypoints.
+- **Dry-run, drift check & status**: `--dry-run --diff` previews exact changes without touching disk, `--check` exits `2` on drift for CI/systemd, and `--status` inspects all tracked targets.
+- **Optional wrapper & privilege drop**: Pass `-- CMD [ARGS...]` to hand off directly via `execve` (with optional `--user <user[:group]|uid[:gid]>` privilege drop) for systemd services or container entrypoints.
 
 ## Installation
 
@@ -179,9 +179,9 @@ Each entry in `ops` takes `selector`, `action`, and optional `fallback_selector`
 
 | `action` | Fields | Behavior |
 | --- | --- | --- |
-| `set` | `path`, `value`, `create` (default `true`), `envsubst` | Set value at `path` (creates missing intermediate objects/tables when `create: true`) |
+| `set` | `path`, `value`, `create` (default `true`), `envsubst` | Set value at `path` (creates missing intermediate objects/tables when `create: true`; `toml` rejects `null` values — use `merge` with `null` to delete keys) |
 | `merge` | `path` (optional, defaults to root), `value`, `envsubst` | Deep merge (RFC 7396; `null` deletes keys) |
-| `delete` | `path` | Remove key or array index |
+| `delete` | `path` | Remove key (`json`/`yaml` also support array index deletion; `toml` traverses tables only) |
 | `append` | `path`, `value`, `envsubst` | Append `value` to the array at `path` |
 
 #### `text` (Line & string transforms)
@@ -235,7 +235,7 @@ Replaces or installs files (including binary assets such as `.ico`, `.png`, `.jp
 
 ## Why the State Directory (`--state-dir`) Matters
 
-Before modifying any target file for the first time, `patchng` saves an untouched `.orig` snapshot (plus file mode and SHA-256 metadata) into `--state-dir`. On every subsequent run, `patchng` rebuilds each target **from that clean snapshot** rather than re-patching the already-modified file.
+Before modifying any target file for the first time, `patchng` saves an untouched `.orig` snapshot (plus file mode and SHA-256 metadata) into `--state-dir`. On every subsequent run, `patchng` rebuilds each target **from that clean snapshot** rather than re-patching the already-modified file. If an upstream package upgrade modifies a tracked file on disk out-of-band (matching neither the last patched digest nor the original snapshot), `patchng` automatically refreshes the `.orig` baseline and re-applies your manifest cleanly on top of the new file.
 
 This gives you three guarantees:
 

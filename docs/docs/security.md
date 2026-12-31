@@ -32,7 +32,7 @@ Every official release on [GitHub Releases](https://github.com/threatpatrols/pat
 - GitHub Build Provenance & CycloneDX SBOM attestations
 
 ```bash
-VERSION=v0.2.1
+VERSION="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
 
 curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS"
 curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/SHA256SUMS.sigstore.json"

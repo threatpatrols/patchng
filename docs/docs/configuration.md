@@ -26,7 +26,7 @@ patches:
     target: /path/to/file     # or `glob: /path/to/*.html` (omitted for `overlay` / multi-file `diff`)
     format: html              # html | json | yaml | toml | text | diff | binary | overlay
     when: ...                 # optional condition guard
-    expected_sha256: "..."    # optional SHA-256 hex digest guard on clean base target
+    expected_sha256: "..."    # optional SHA-256 hex digest guard on clean base target (single-file/glob & overlay)
     on_missing: warn          # optional per-rule override
     on_no_match: warn         # optional per-rule override
     compressed_siblings: remove
@@ -89,9 +89,9 @@ Powered by `lol_html` (byte-preserving, streaming HTML rewriter). Each entry in 
 
 | `action` | Fields | Behavior |
 | --- | --- | --- |
-| `set` | `path`, `value`, `create` (default `true`), `envsubst` | Set value at `path` (creates missing intermediate objects/tables when `create: true`) |
+| `set` | `path`, `value`, `create` (default `true`), `envsubst` | Set value at `path` (creates missing intermediate objects/tables when `create: true`; `toml` rejects `null` values — use `merge` with `null` to delete keys) |
 | `merge` | `path` (optional, defaults to root), `value`, `envsubst` | Deep merge (RFC 7396; `null` deletes keys) |
-| `delete` | `path` | Remove key or array index |
+| `delete` | `path` | Remove key (`json`/`yaml` also support array index deletion; `toml` traverses tables only) |
 | `append` | `path`, `value`, `envsubst` | Append `value` to the array at `path` |
 
 ---

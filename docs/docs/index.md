@@ -37,7 +37,7 @@ patchng --restore          # restore all patched files from clean snapshots
 
 - **Zero runtime dependencies**: Static musl binary (~4 MB) — runs anywhere on Linux without `/bin/sh`, `sed`, `jq`, `python`, or GNU `patch`.
 - **Multi-format patch engines**: `html`, `json`, `yaml`, `toml`, `text`, `diff`, `binary`, and `overlay`.
-- **Pre-patch checksum guard**: Optional `expected_sha256` on any rule verifies the clean target digest before mutating.
+- **Pre-patch checksum guard**: Optional `expected_sha256` on single-file, glob, and `overlay` rules verifies the clean target digest before mutating.
 - **Safe out-of-band snapshots & rollback**: Snapshots originals to a dedicated `--state-dir` (never writing `.orig` or `.rej` files into target directories or public webroots), rebuilds idempotently from `.orig` on every run, auto-restores files removed from the manifest, and supports `--restore` / `PATCHNG_DISABLE=1`.
 - **Compressed sibling handling**: Automatically removes or recompresses `.gz` and `.br` siblings (`remove` | `recompress` | `ignore`).
 - **Dry-run, drift check & status**: `--dry-run --diff` previews exact changes without touching disk, `--check` exits `2` on drift for CI/systemd, and `--status` inspects all tracked targets.

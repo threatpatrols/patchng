@@ -10,10 +10,10 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
 
 | Format | Filename Pattern | Best For |
 | --- | --- | --- |
-| **Raw static binary** | `patchng-vX.Y.Z-linux-{amd64,arm64}` | Containers, `Dockerfile`s, quick `curl` installs |
-| **Tarball** | `patchng-vX.Y.Z-linux-{amd64,arm64}.tar.gz` | Archive download with `LICENSE` and `README.md` |
+| **Raw static binary** | `patchng-vX.Y.Z-linux-{amd64,arm64}` | Containers, Alpine Linux, `Dockerfile`s, quick `curl` installs |
+| **Tarball** | `patchng-vX.Y.Z-linux-{amd64,arm64}.tar.gz` | Archive download with `LICENSE` and `README.md` (Linux / Alpine) |
 | **Debian / Ubuntu** | `patchng_X.Y.Z_{amd64,arm64}.deb` | `dpkg -i` / `apt install` on Debian & Ubuntu hosts |
-| **RPM** | `patchng-X.Y.Z-1.{x86_64,aarch64}.rpm` | `dnf` / `rpm -i` on RHEL, Rocky, Fedora & Alpine |
+| **RPM** | `patchng-X.Y.Z-1.{x86_64,aarch64}.rpm` | `dnf` / `rpm -i` on RHEL, Rocky & Fedora |
 
 === "Raw Binary"
 
@@ -23,6 +23,17 @@ Static Linux binaries (`amd64` and `arm64`) are published on **[GitHub Releases]
     curl -fsSL "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/patchng-${VERSION}-linux-${ARCH}" \
       -o /usr/local/bin/patchng
     chmod +x /usr/local/bin/patchng
+    patchng --version
+    ```
+
+=== "Tarball (.tar.gz)"
+
+    ```bash
+    VERSION="$(curl -fsSL https://api.github.com/repos/threatpatrols/patchng/releases/latest | sed -n 's/.*"tag_name": "\([^"]*\)".*/\1/p')"
+    ARCH=amd64   # or arm64
+    curl -fsSLO "https://github.com/threatpatrols/patchng/releases/download/${VERSION}/patchng-${VERSION}-linux-${ARCH}.tar.gz"
+    tar -xzf "patchng-${VERSION}-linux-${ARCH}.tar.gz"
+    sudo install -m 0755 patchng /usr/local/bin/patchng
     patchng --version
     ```
 
@@ -102,11 +113,13 @@ patchng [OPTIONS] [-- CMD [ARGS...]]
 | `--restore` | — | `false` | Restore all snapshotted files to their original state without applying patches |
 | `--dry-run` | — | `false` | Compute patches without writing any files |
 | `--check` | — | `false` | Check for pending changes without writing (exits `2` if drift detected, `0` if clean) |
-| `--status` | — | `false` | Print status of all targets tracked in `--state-dir` and exit |
+| `--status` | — | `false` | Print status of all targets tracked in `--state-dir` (`<state> <target> (orig:<sha12> disk:<sha12>)`) and exit |
 | `--diff` | — | `false` | Print unified diffs of changes to stderr |
 | `--make-bsdiff <OLD> <NEW> <OUT>` | — | — | Generate a `.bsdiff` binary delta file from `OLD` to `NEW` and exit |
 | `-u, --user <USER[:GROUP]>` | `PATCHNG_USER` | — | Drop privileges (clears supplementary groups) to named `user[:group]` or numeric `uid[:gid]` before `execve` |
 | `--log-level <LEVEL>` | `PATCHNG_LOG_LEVEL` | `info` | `error`, `warn`, `info`, `debug` |
+
+`--status` reports one of six states per tracked target: `patched` (matches last patched output), `clean` (matches original `.orig` snapshot), `drifted` (modified out-of-band on disk), `created` (newly created by `overlay`/`diff`), `deleted` (removed by `diff`), or `missing` (target absent on disk).
 
 ---
 

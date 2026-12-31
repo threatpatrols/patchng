@@ -8,7 +8,9 @@
 
 ```mermaid
 flowchart TD
-    A[Load CLI & Env Vars] --> B{--restore or PATCHNG_DISABLE=1?}
+    A[Load CLI & Env Vars] --> EARLY{--status or<br/>--make-bsdiff?}
+    EARLY -- Yes --> EXIT0[Run & Exit 0]
+    EARLY -- No --> B{--restore or PATCHNG_DISABLE=1?}
     B -- Yes --> R[Restore all entries from StateStore]
     R --> E
     B -- No --> C[Discover & Merge Manifests<br/>single file or conf.d/*.yaml]
@@ -17,12 +19,14 @@ flowchart TD
     S --> H{expected_sha256<br/>matches baseline?}
     H -- No --> F[Apply on_no_match Policy<br/>skip / warn / fail]
     H -- Yes --> P[Apply Chained Patchers in Memory<br/>html / json / yaml / toml / text / diff / binary / overlay]
-    P --> DRY{--dry-run?}
-    DRY -- Yes --> DIFF[Print Unified Diff if --diff<br/>No Disk Writes]
+    P --> DRY{--dry-run or --check?}
+    DRY -- Yes --> DIFF[Print Unified Diff if --diff<br/>Check Removed Targets for Restore<br/>No Disk Writes]
+    DIFF --> CHK{--check & drift?}
+    CHK -- Yes --> EXIT2[Exit 2]
+    CHK -- No --> E
     DRY -- No --> W[Atomic Write + Mode/UID/GID Preservation<br/>+ .gz/.br Sibling Policy]
     W --> AUTO[Auto-Restore Targets Removed<br/>from Current Manifest]
     AUTO --> E{-- CMD provided?}
-    DIFF --> E
     E -- Yes --> PRIV[Drop Privileges if --user<br/>setgroups -> setgid -> setuid]
     PRIV --> EXEC[execve CMD]
     E -- No --> EXIT[Exit 0]
